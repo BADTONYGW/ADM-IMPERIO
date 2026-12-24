@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ADM IMPERIO v3.3 — Soluciones Imperio</title>
+  <title>ADM IMPERIO v3.4 — Soluciones Imperio</title>
   <style>
     :root {
       --primary: #1e293b;
@@ -239,7 +239,7 @@
         </svg>
         <div>
           <h1 style="font-size:21px; color:#0f172a; line-height:1;">ADM IMPERIO</h1>
-          <p style="font-size:12px; color:#d97706; font-weight:700;">Soluciones Imperio • v3.3</p>
+          <p style="font-size:12px; color:#d97706; font-weight:700;">Soluciones Imperio • v3.4</p>
         </div>
       </div>
 
@@ -273,7 +273,7 @@
         <p style="font-size:11px; color:#64748b; margin-top:8px; text-align:center;">Usa <strong>IMP-DEMO-2026</strong> o genera una en el panel SuperAdmin.</p>
       </div>
 
-      <p style="text-align:center; font-size:11px; color:#94a3b8; margin-top:14px;">Powered by Soluciones Imperio • ADM IMPERIO v3.3</p>
+      <p style="text-align:center; font-size:11px; color:#94a3b8; margin-top:14px;">Powered by Soluciones Imperio • ADM IMPERIO v3.4</p>
     </div>
   </div>
 
@@ -436,7 +436,13 @@
             </div>
             <div style="margin-bottom:8px;">
               <label>Foto del producto (opcional)</label>
-              <input id="prod-photo" type="file" accept="image/*" onchange="handleProdPhoto(event)" />
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="document.getElementById('prod-photo').click()">📁 Subir archivo</button>
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="document.getElementById('prod-photo-cam').click()">📷 Tomar foto</button>
+              </div>
+              <input id="prod-photo" type="file" accept="image/*" style="display:none;" onchange="handleProdPhoto(event)" />
+              <input id="prod-photo-cam" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleProdPhoto(event)" />
+              <img id="prod-photo-preview" style="max-height:80px; margin-top:6px; display:none; border-radius:8px; border:1px solid #e2e8f0;" />
             </div>
             <label style="display:flex; align-items:center; gap:8px; margin:8px 0;">
               <input id="prod-use-lot" type="checkbox" style="width:auto;" onchange="toggleLotFields()" />
@@ -1056,8 +1062,18 @@
 
     // INVENTARIO
     function handleProdPhoto(e) {
-      const file = e.target.files[0]; if (!file) return;
-      const r = new FileReader(); r.onload = ev => { tempProdPhoto = ev.target.result; }; r.readAsDataURL(file);
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        tempProdPhoto = ev.target.result;
+        const prev = document.getElementById('prod-photo-preview');
+        if (prev) {
+          prev.src = tempProdPhoto;
+          prev.style.display = 'block';
+        }
+      };
+      r.readAsDataURL(file);
     }
     function toggleLotFields() { document.getElementById('lot-fields').classList.toggle('hidden', !document.getElementById('prod-use-lot').checked); }
     function saveProduct() {
@@ -1070,8 +1086,14 @@
         stock: parseInt(document.getElementById('prod-stock').value) || 0,
         photo: tempProdPhoto, lot: useLot ? document.getElementById('prod-lot').value : '', exp: useLot ? document.getElementById('prod-exp').value : ''
       });
-      tempProdPhoto = ''; document.getElementById('prod-name').value = ''; document.getElementById('prod-barcode').value = '';
-      document.getElementById('prod-photo').value = ''; persist(); renderInventory();
+      tempProdPhoto = '';
+      document.getElementById('prod-name').value = '';
+      document.getElementById('prod-barcode').value = '';
+      document.getElementById('prod-photo').value = '';
+      document.getElementById('prod-photo-cam').value = '';
+      const prev = document.getElementById('prod-photo-preview');
+      if (prev) { prev.src = ''; prev.style.display = 'none'; }
+      persist(); renderInventory();
     }
     function renderInventory() {
       document.getElementById('inv-table').innerHTML = state.products.map(p => `
