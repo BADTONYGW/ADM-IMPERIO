@@ -453,8 +453,8 @@
             <div style="margin-bottom:8px;">
               <label>Foto del producto (opcional)</label>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="document.getElementById('prod-photo').click()">📁 Subir archivo</button>
-                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="document.getElementById('prod-photo-cam').click()">📷 Tomar foto</button>
+                <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="pickProductPhoto('gallery')">📁 Subir archivo</button>
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="pickProductPhoto('camera')">📷 Tomar foto</button>
               </div>
               <input id="prod-photo" type="file" accept="image/*" style="display:none;" onchange="handleProdPhoto(event)" />
               <input id="prod-photo-cam" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleProdPhoto(event)" />
@@ -1112,9 +1112,11 @@
     }
 
     // CATÁLOGO PÚBLICO INTERACTIVO
+    // URL pública fija para que los links de WhatsApp nunca salgan como localhost
+    const PUBLIC_CATALOG_BASE_URL = 'https://badtonygw.github.io/ADM-IMPERIO/';
+
     function getCatalogUrl() {
-      const base = window.location.href.split('?')[0];
-      return `${base}?catalogo=${currentCompanyId}`;
+      return `${PUBLIC_CATALOG_BASE_URL}?catalogo=${encodeURIComponent(currentCompanyId)}`;
     }
     function addToCatCart(id) {
       const p = state.products.find(x => x.id === id);
@@ -1216,6 +1218,61 @@
     }
 
     // INVENTARIO
+    // Comprime cualquier imagen (cámara o galería) para no llenar el límite de 1 MB de Firestore
+    function compressDataUrl(dataUrl, maxWidth = 800, quality = 0.7) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width;
+          let h = img.height;
+          if (w > maxWidth) {
+            h = Math.round((h * maxWidth) / w);
+            w = maxWidth;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    async function pickProductPhoto(sourceType) {
+      // Si corre dentro de la app Android (Capacitor) y el plugin Camera está instalado
+      const isNative = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+      const Cam = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Camera;
+
+      if (isNative && Cam) {
+        try {
+          const photo = await Cam.getPhoto({
+            quality: 70,
+            allowEditing: false,
+            resultType: 'dataUrl',
+            source: sourceType === 'camera' ? 'CAMERA' : 'PHOTOS',
+            width: 800
+          });
+          if (photo && photo.dataUrl) {
+            tempProdPhoto = await compressDataUrl(photo.dataUrl, 800, 0.7);
+            setProdPreview(tempProdPhoto);
+          }
+        } catch (err) {
+          console.warn('Cámara cancelada o sin permiso:', err);
+        }
+        return;
+      }
+
+      // En navegador web (PC o móvil) usa los inputs tradicionales
+      if (sourceType === 'camera') {
+        document.getElementById('prod-photo-cam').click();
+      } else {
+        document.getElementById('prod-photo').click();
+      }
+    }
+
     function setProdPreview(src) {
       const wrap = document.getElementById('prod-photo-wrap');
       const prev = document.getElementById('prod-photo-preview');
@@ -1237,8 +1294,8 @@
       const file = e.target.files[0];
       if (!file) return;
       const r = new FileReader();
-      r.onload = ev => {
-        tempProdPhoto = ev.target.result;
+      r.onload = async (ev) => {
+        tempProdPhoto = await compressDataUrl(ev.target.result, 800, 0.7);
         setProdPreview(tempProdPhoto);
       };
       r.readAsDataURL(file);
