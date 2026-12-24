@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ADM IMPERIO v3.5 — Soluciones Imperio</title>
+  <title>ADM IMPERIO v3.6 — Soluciones Imperio</title>
   <style>
     :root {
       --primary: #1e293b;
@@ -239,7 +239,7 @@
         </svg>
         <div>
           <h1 style="font-size:21px; color:#0f172a; line-height:1;">ADM IMPERIO</h1>
-          <p style="font-size:12px; color:#d97706; font-weight:700;">Soluciones Imperio • v3.5</p>
+          <p style="font-size:12px; color:#d97706; font-weight:700;">Soluciones Imperio • v3.6</p>
         </div>
       </div>
 
@@ -273,7 +273,7 @@
         <p style="font-size:11px; color:#64748b; margin-top:8px; text-align:center;">Usa <strong>IMP-DEMO-2026</strong> o genera una en el panel SuperAdmin.</p>
       </div>
 
-      <p style="text-align:center; font-size:11px; color:#94a3b8; margin-top:14px;">Powered by Soluciones Imperio • ADM IMPERIO v3.5</p>
+      <p style="text-align:center; font-size:11px; color:#94a3b8; margin-top:14px;">Powered by Soluciones Imperio • ADM IMPERIO v3.6</p>
     </div>
   </div>
 
@@ -295,6 +295,7 @@
       </div>
 
       <button class="nav-btn active" data-view="pos" onclick="showView('pos')">🛒 Punto de Venta</button>
+      <button class="nav-btn" data-view="sales" onclick="showView('sales')">🧾 Historial de Ventas</button>
       <button class="nav-btn" data-view="quotes" onclick="showView('quotes')">📋 Cotizaciones</button>
       <button class="nav-btn" data-view="cash" onclick="showView('cash')">💵 Caja / Corte Z</button>
       <button class="nav-btn" data-view="catalog" onclick="showView('catalog')">🛍️ Catálogo WhatsApp</button>
@@ -353,6 +354,20 @@
               <button class="btn btn-outline" style="width:100%;" onclick="saveQuote()">📋 Guardar Cotización</button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- VISTA: HISTORIAL DE VENTAS -->
+      <section id="view-sales" class="view hidden">
+        <div class="card" style="overflow-x:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h3>Historial de Ventas</h3>
+            <input id="sales-search" type="text" placeholder="Buscar por cliente o método..." oninput="renderSales()" style="max-width:240px;" />
+          </div>
+          <table>
+            <thead><tr><th>Fecha</th><th>Cliente</th><th>Pago</th><th>Total</th><th>Acciones</th></tr></thead>
+            <tbody id="sales-table"></tbody>
+          </table>
         </div>
       </section>
 
@@ -418,6 +433,7 @@
 
       <!-- VISTA: INVENTARIO -->
       <section id="view-inventory" class="view hidden">
+        <div id="inv-alerts" class="hidden" style="margin-bottom:12px;"></div>
         <div class="grid-2">
           <div class="card">
             <h3 id="prod-form-title" style="margin-bottom:10px;">Agregar Producto</h3>
@@ -462,7 +478,7 @@
           </div>
           <div class="card" style="overflow-x:auto;">
             <h3 style="margin-bottom:10px;">Inventario</h3>
-            <table><thead><tr><th>Foto</th><th>Producto</th><th>Precio</th><th>Stock</th><th>Código</th><th>Acciones</th></tr></thead><tbody id="inv-table"></tbody></table>
+            <table><thead><tr><th>Foto</th><th>Producto</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="inv-table"></tbody></table>
           </div>
         </div>
       </section>
@@ -491,7 +507,7 @@
         </div>
       </section>
 
-      <!-- VISTA: CONFIGURACIÓN (TICKET, MARCA, VENDEDORES, IMPRESORA) -->
+      <!-- VISTA: CONFIGURACIÓN (TICKET, MARCA, VENDEDORES, IMPRESORA, RESPALDO) -->
       <section id="view-settings" class="view hidden">
         <div class="grid-2">
           <div class="card">
@@ -516,6 +532,16 @@
           </div>
 
           <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="card">
+              <h3 style="margin-bottom:8px;">Respaldo de Datos (JSON)</h3>
+              <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Descarga una copia completa de tus productos, fotos, ventas, gastos y cortes para guardarla o pasarla a otro dispositivo.</p>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-success btn-sm" onclick="exportBackup()">⬇️ Descargar Respaldo</button>
+                <button class="btn btn-outline btn-sm" onclick="document.getElementById('import-backup-file').click()">⬆️ Restaurar Respaldo</button>
+                <input id="import-backup-file" type="file" accept=".json,application/json" style="display:none;" onchange="importBackup(event)" />
+              </div>
+            </div>
+
             <div class="card">
               <h3 style="margin-bottom:8px;">Impresora Térmica Directa (ESC/POS)</h3>
               <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Conecta tu impresora USB en Chrome/Edge para imprimir directo sin diálogo, o usa siempre la impresión estándar.</p>
@@ -721,9 +747,10 @@
       document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
       document.getElementById('view-' + name).classList.remove('hidden');
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
-      const t = { pos:'Punto de Venta', quotes:'Cotizaciones', cash:'Caja / Corte Z', catalog:'Catálogo WhatsApp', inventory:'Inventario', expenses:'Gastos y Balances', settings:'Configuración', licenses:'Panel SuperAdmin' };
+      const t = { pos:'Punto de Venta', sales:'Historial de Ventas', quotes:'Cotizaciones', cash:'Caja / Corte Z', catalog:'Catálogo WhatsApp', inventory:'Inventario', expenses:'Gastos y Balances', settings:'Configuración', licenses:'Panel SuperAdmin' };
       document.getElementById('view-title').textContent = t[name] || 'ADM IMPERIO';
       if (name === 'pos') { renderPOS(); renderCart(); }
+      if (name === 'sales') renderSales();
       if (name === 'quotes') renderQuotes();
       if (name === 'cash') renderCash();
       if (name === 'catalog') renderCatalog();
@@ -791,7 +818,7 @@
           ${p.photo ? `<img class="prod-img" src="${p.photo}" />` : `<div class="prod-img-ph">📦</div>`}
           <div style="font-weight:700; font-size:13px;">${p.name}</div>
           <div style="color:var(--accent); font-weight:800;">$${Number(p.price).toFixed(2)}</div>
-          <div style="font-size:11px; color:var(--muted);">Stock: ${p.stock}</div>
+          <div style="font-size:11px; color:${p.stock <= 5 ? 'var(--danger)' : 'var(--muted)'}; font-weight:${p.stock <= 5 ? '700' : '400'};">Stock: ${p.stock}</div>
         </div>
       `).join('');
     }
@@ -862,6 +889,44 @@
       state.sales.push(saleObj); cart = []; document.getElementById('pos-client').value = '';
       persist(); updateCashBadge(); renderPOS(); renderCart(); showTicketModal(saleObj);
       if (mode === 'whatsapp') sendLastTicketWA();
+    }
+
+    // HISTORIAL DE VENTAS (REIMPRIMIR Y CANCELAR/DEVOLVER)
+    function renderSales() {
+      const q = (document.getElementById('sales-search')?.value || '').toLowerCase();
+      const rows = state.sales
+        .map((s, idx) => ({ s, idx }))
+        .reverse()
+        .filter(({ s }) => (s.client || '').toLowerCase().includes(q) || (s.method || '').toLowerCase().includes(q));
+      document.getElementById('sales-table').innerHTML = rows.length ? rows.map(({ s, idx }) => `
+        <tr>
+          <td>${s.date}</td>
+          <td>${s.client}</td>
+          <td>${s.method}</td>
+          <td><strong>$${Number(s.total).toFixed(2)}</strong></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="showTicketModal(state.sales[${idx}])">🧾 Ticket</button>
+            <button class="btn btn-danger btn-sm" onclick="cancelSale(${idx})">↩️ Devolver</button>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">No hay ventas registradas.</td></tr>';
+    }
+    function cancelSale(idx) {
+      const s = state.sales[idx];
+      if (!s) return;
+      if (!confirm(`¿Cancelar/devolver la venta de $${Number(s.total).toFixed(2)} (${s.client})? Los productos regresarán al stock.`)) return;
+      (s.items || []).forEach(item => {
+        const p = state.products.find(x => x.id === item.id);
+        if (p) p.stock = Number(p.stock || 0) + Number(item.qty || 0);
+      });
+      if (state.shiftOpen && s.method === 'Efectivo') {
+        state.shiftCashSales = Math.max(0, state.shiftCashSales - Number(s.total || 0));
+      }
+      state.sales.splice(idx, 1);
+      persist();
+      updateCashBadge();
+      renderSales();
+      alert('Venta cancelada y stock devuelto.');
     }
 
     function showTicketModal(saleObj) {
@@ -1067,7 +1132,7 @@
       window.open('https://wa.me/' + state.config.wa + '?text=' + encodeURIComponent(msg), '_blank');
     }
 
-    // INVENTARIO (AGREGAR, EDITAR, ELIMINAR)
+    // INVENTARIO (AGREGAR, EDITAR, ELIMINAR + ALERTAS)
     function setProdPreview(src) {
       const wrap = document.getElementById('prod-photo-wrap');
       const prev = document.getElementById('prod-photo-preview');
@@ -1168,11 +1233,36 @@
       cancelEditProduct();
       renderInventory();
     }
+    function getProductBadges(p) {
+      const badges = [];
+      if (p.stock <= 0) badges.push('<span class="badge badge-bad">Sin stock</span>');
+      else if (p.stock <= 5) badges.push('<span class="badge badge-warn">Stock bajo</span>');
+      if (p.exp) {
+        const days = Math.ceil((new Date(p.exp + 'T00:00:00') - new Date()) / 86400000);
+        if (days < 0) badges.push('<span class="badge badge-bad">Caducado</span>');
+        else if (days <= 30) badges.push(`<span class="badge badge-warn">Caduca en ${days}d</span>`);
+      }
+      return badges.length ? badges.join(' ') : '<span class="badge badge-ok">OK</span>';
+    }
     function renderInventory() {
+      const low = state.products.filter(p => p.stock <= 5).length;
+      const expSoon = state.products.filter(p => p.exp && Math.ceil((new Date(p.exp + 'T00:00:00') - new Date()) / 86400000) <= 30).length;
+      const alertBox = document.getElementById('inv-alerts');
+      if (low || expSoon) {
+        const parts = [];
+        if (low) parts.push(`${low} producto(s) con stock bajo (≤5)`);
+        if (expSoon) parts.push(`${expSoon} producto(s) caducados o por vencer en ≤30 días`);
+        alertBox.innerHTML = `<div class="card" style="background:#fef3c7; border-color:#f59e0b; color:#92400e; font-size:13px; font-weight:600; padding:12px 14px;">⚠️ Alertas: ${parts.join(' • ')}</div>`;
+        alertBox.classList.remove('hidden');
+      } else {
+        alertBox.classList.add('hidden');
+      }
+
       document.getElementById('inv-table').innerHTML = state.products.map(p => `
         <tr>
           <td>${p.photo ? `<img src="${p.photo}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;" />` : '📦'}</td>
-          <td>${p.name}</td><td>$${Number(p.price).toFixed(2)}</td><td>${p.stock}</td><td>${p.barcode || '-'}</td>
+          <td>${p.name}</td><td>$${Number(p.price).toFixed(2)}</td><td>${p.stock}</td>
+          <td>${getProductBadges(p)}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-outline btn-sm" onclick="editProduct(${p.id})">✏️</button>
             <button class="btn btn-danger btn-sm" onclick="state.products=state.products.filter(x=>x.id!==${p.id});persist();renderInventory()">✕</button>
@@ -1197,6 +1287,52 @@
       document.getElementById('stat-exp').textContent = '$' + exp.toFixed(2);
       document.getElementById('stat-net').textContent = '$' + (sales - cogs - exp).toFixed(2);
       document.getElementById('exp-table').innerHTML = state.expenses.map(e => `<tr><td>${e.date}</td><td>${e.cat}</td><td>${e.desc}</td><td>$${e.amt.toFixed(2)}</td></tr>`).join('');
+    }
+
+    // RESPALDO JSON (EXPORTAR / IMPORTAR)
+    function exportBackup() {
+      const payload = {
+        app: 'ADM IMPERIO',
+        version: '3.6',
+        exportedAt: new Date().toISOString(),
+        companyId: currentCompanyId,
+        data: state
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `respaldo-${currentCompanyId}-${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const restored = parsed.data || parsed;
+          if (!Array.isArray(restored.products) || !restored.config) {
+            return alert('El archivo no es un respaldo válido de ADM IMPERIO.');
+          }
+          if (!confirm('¿Restaurar este respaldo? Se reemplazarán los datos actuales de esta empresa.')) return;
+          state = restored;
+          persist();
+          applyBrand();
+          updateCashBadge();
+          loadSettings();
+          alert('¡Respaldo restaurado correctamente!');
+        } catch (err) {
+          alert('No se pudo leer el archivo JSON.');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      r.readAsText(file);
     }
 
     // CONFIGURACIÓN (TICKET, LOGO, VENDEDORES)
