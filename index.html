@@ -58,7 +58,6 @@
     .tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
     .tab-btn { flex: 1; padding: 8px; border: none; border-radius: 8px; background: transparent; font-weight: 600; font-size: 13px; cursor: pointer; color: #64748b; }
     .tab-btn.active { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-    .role-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
     /* APP LAYOUT */
     .layout { display: flex; min-height: 100vh; }
     .sidebar {
@@ -255,17 +254,9 @@
 
       <!-- FORM LOGIN -->
       <div id="form-login">
-        <div style="margin-bottom:10px;"><label>Usuario o correo</label><input id="login-user" placeholder="admin" /></div>
-        <div style="margin-bottom:14px;"><label>Contraseña o PIN</label><input id="login-pass" type="password" placeholder="1234" /></div>
+        <div style="margin-bottom:10px;"><label>Usuario o correo</label><input id="login-user" placeholder="Tu usuario" /></div>
+        <div style="margin-bottom:14px;"><label>Contraseña o PIN</label><input id="login-pass" type="password" placeholder="Tu contraseña" /></div>
         <button class="btn btn-accent" style="width:100%;" onclick="loginWithForm()">Entrar</button>
-        <div style="margin-top:14px; border-top:1px solid #e2e8f0; padding-top:10px;">
-          <p style="font-size:11px; color:#64748b; text-align:center; font-weight:600;">ACCESO RÁPIDO DEMO</p>
-          <div class="role-grid">
-            <button class="btn btn-outline btn-sm" onclick="quickLogin('superadmin')">SuperAdmin</button>
-            <button class="btn btn-outline btn-sm" onclick="quickLogin('admin')">Admin Demo</button>
-            <button class="btn btn-outline btn-sm" onclick="quickLogin('vendedor')">Vendedor</button>
-          </div>
-        </div>
       </div>
 
       <!-- FORM REGISTRO DE EMPRESA -->
@@ -710,8 +701,6 @@
       }
       alert('Usuario o contraseña incorrectos.');
     }
-
-    function quickLogin(role) { startSession('demo', role); }
 
     function startSession(cid, role) {
       currentCompanyId = cid;
