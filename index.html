@@ -9,6 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ADM IMPERIO" />
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     :root {
       --primary: #1e293b;
@@ -314,7 +317,8 @@
           <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
           <h2 id="view-title">Punto de Venta</h2>
         </div>
-        <div style="display:flex; gap:8px; align-items:center;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <span id="cloud-status" class="badge badge-warn">☁️ Conectando...</span>
           <span id="cash-status" class="badge badge-warn">Caja cerrada</span>
           <button class="btn btn-outline btn-sm" onclick="showView('cash')">Caja / Corte Z</button>
         </div>
@@ -503,7 +507,7 @@
         </div>
       </section>
 
-      <!-- VISTA: CONFIGURACIÓN (TICKET, MARCA, VENDEDORES, IMPRESORA, RESPALDO) -->
+      <!-- VISTA: CONFIGURACIÓN -->
       <section id="view-settings" class="view hidden">
         <div class="grid-2">
           <div class="card">
@@ -605,6 +609,30 @@
   </div>
 
   <script>
+    // === CONFIGURACIÓN FIREBASE ===
+    const firebaseConfig = {
+      apiKey: "AIzaSyCxQFHoX8ckJc93Tsi4wowNRnoDqzMPVGU",
+      authDomain: "adm-imperio.firebaseapp.com",
+      projectId: "adm-imperio",
+      storageBucket: "adm-imperio.firebasestorage.app",
+      messagingSenderId: "246101898680",
+      appId: "1:246101898680:web:a83a7281d1fccdbd984b4d"
+    };
+    let db = null;
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+    } catch (err) {
+      console.warn('Firebase no disponible:', err);
+    }
+
+    function setCloudStatus(ok, label) {
+      const el = document.getElementById('cloud-status');
+      if (!el) return;
+      el.textContent = label || (ok ? '☁️ Nube activa' : '💾 Modo local');
+      el.className = 'badge ' + (ok ? 'badge-ok' : 'badge-warn');
+    }
+
     const mem = {};
     const sGet = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return mem[k] || f; } };
     const sSet = (k, v) => { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -617,6 +645,31 @@
     function saveMaster() {
       sSet('adm_master_licenses', licenses);
       sSet('adm_master_companies', companies);
+      if (db) {
+        db.collection('adm_master').doc('state').set({ licenses, companies })
+          .then(() => setCloudStatus(true))
+          .catch(() => setCloudStatus(false));
+      }
+    }
+
+    async function loadMasterFromCloud() {
+      if (!db) { setCloudStatus(false); return; }
+      try {
+        const snap = await db.collection('adm_master').doc('state').get();
+        if (snap.exists) {
+          const d = snap.data();
+          if (Array.isArray(d.licenses)) licenses = d.licenses;
+          if (Array.isArray(d.companies)) companies = d.companies;
+          sSet('adm_master_licenses', licenses);
+          sSet('adm_master_companies', companies);
+        } else {
+          await db.collection('adm_master').doc('state').set({ licenses, companies });
+        }
+        setCloudStatus(true);
+      } catch (err) {
+        console.warn('Error leyendo master de Firebase:', err);
+        setCloudStatus(false);
+      }
     }
 
     let currentCompanyId = 'demo';
@@ -637,14 +690,45 @@
         config: { name: 'Mi Negocio', addr: '', phone: '', wa: '529611234567', color: '#1e293b', accent: '#d97706', footer: '¡Gracias por su compra!', logo: '' }
       });
     }
-    function persist() { sSet('adm_data_' + currentCompanyId, state); }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function persist() {
+      sSet('adm_data_' + currentCompanyId, state);
+      if (db) {
+        db.collection('adm_companies').doc(currentCompanyId).set(state)
+          .then(() => setCloudStatus(true))
+          .catch(() => setCloudStatus(false));
+      }
+    }
+
+    async function loadCompanyFromCloud(cid) {
+      const localData = getCompanyData(cid);
+      if (!db) { setCloudStatus(false); return localData; }
+      try {
+        const snap = await db.collection('adm_companies').doc(cid).get();
+        if (snap.exists) {
+          const cloudData = snap.data();
+          sSet('adm_data_' + cid, cloudData);
+          setCloudStatus(true);
+          return cloudData;
+        } else {
+          await db.collection('adm_companies').doc(cid).set(localData);
+          setCloudStatus(true);
+          return localData;
+        }
+      } catch (err) {
+        console.warn('Error leyendo empresa de Firebase:', err);
+        setCloudStatus(false);
+        return localData;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadMasterFromCloud();
       const params = new URLSearchParams(window.location.search);
       const catId = params.get('catalogo');
       if (catId) {
         currentCompanyId = catId;
-        state = getCompanyData(catId);
+        state = await loadCompanyFromCloud(catId);
         openPublicCatalogPreview();
       }
     });
@@ -665,13 +749,14 @@
       document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
     }
 
-    function registerCompany() {
+    async function registerCompany() {
       const biz = document.getElementById('reg-biz').value.trim();
       const user = document.getElementById('reg-user').value.trim().toLowerCase();
       const pass = document.getElementById('reg-pass').value.trim();
       const code = document.getElementById('reg-lic').value.trim().toUpperCase();
       if (!biz || !user || !pass || !code) return alert('Completa todos los campos.');
 
+      await loadMasterFromCloud();
       const lic = licenses.find(l => l.code === code && !l.used);
       if (!lic) return alert('Código de licencia inválido o ya utilizado.');
 
@@ -684,28 +769,32 @@
       freshData.config.name = biz;
       freshData.products = [];
       sSet('adm_data_' + cid, freshData);
+      if (db) {
+        try { await db.collection('adm_companies').doc(cid).set(freshData); } catch (e) {}
+      }
 
       alert('¡Negocio registrado con éxito! Iniciando sesión...');
-      startSession(cid, 'admin');
+      await startSession(cid, 'admin');
     }
 
-    function loginWithForm() {
+    async function loginWithForm() {
       const u = document.getElementById('login-user').value.trim().toLowerCase();
       const p = document.getElementById('login-pass').value.trim();
-      if (u === 'super' && p === '1234') return startSession('demo', 'superadmin');
+      await loadMasterFromCloud();
+      if (u === 'super' && p === '1234') return await startSession('demo', 'superadmin');
 
       for (const c of companies) {
-        if (c.adminUser.toLowerCase() === u && c.adminPass === p) return startSession(c.id, 'admin');
+        if (c.adminUser.toLowerCase() === u && c.adminPass === p) return await startSession(c.id, 'admin');
         const sel = (c.sellers || []).find(s => s.user.toLowerCase() === u && s.pass === p);
-        if (sel) return startSession(c.id, 'vendedor');
+        if (sel) return await startSession(c.id, 'vendedor');
       }
       alert('Usuario o contraseña incorrectos.');
     }
 
-    function startSession(cid, role) {
+    async function startSession(cid, role) {
       currentCompanyId = cid;
       currentRole = role;
-      state = getCompanyData(cid);
+      state = await loadCompanyFromCloud(cid);
       cart = []; catCart = [];
       const comp = companies.find(c => c.id === cid) || { name: state.config.name };
 
@@ -885,7 +974,7 @@
       if (mode === 'whatsapp') sendLastTicketWA();
     }
 
-    // HISTORIAL DE VENTAS (REIMPRIMIR Y CANCELAR/DEVOLVER)
+    // HISTORIAL DE VENTAS
     function renderSales() {
       const q = (document.getElementById('sales-search')?.value || '').toLowerCase();
       const rows = state.sales
@@ -1126,7 +1215,7 @@
       window.open('https://wa.me/' + state.config.wa + '?text=' + encodeURIComponent(msg), '_blank');
     }
 
-    // INVENTARIO (AGREGAR, EDITAR, ELIMINAR + ALERTAS)
+    // INVENTARIO
     function setProdPreview(src) {
       const wrap = document.getElementById('prod-photo-wrap');
       const prev = document.getElementById('prod-photo-preview');
