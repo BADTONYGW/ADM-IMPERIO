@@ -1,0 +1,18 @@
+{
+  "name": "ADM IMPERIO — Soluciones Imperio",
+  "short_name": "ADM IMPERIO",
+  "description": "Punto de venta, inventario, caja y catálogo WhatsApp",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1e293b",
+  "theme_color": "#1e293b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%231e293b'/%3E%3Cpath d='M96 24L32 50v48c0 39 27 70 64 80 37-10 64-41 64-80V50L96 24z' fill='%230f172a' stroke='%23d97706' stroke-width='8'/%3E%3Cpath d='M58 116l11-44 27 24 27-24 11 44H58z' fill='%23d97706'/%3E%3Crect x='58' y='124' width='76' height='11' rx='5' fill='%23f8fafc'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
