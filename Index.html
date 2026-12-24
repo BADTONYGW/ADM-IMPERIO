@@ -1,0 +1,31 @@
+<!-- Dentro de #public-catalog-screen, reemplaza el div de border-top -->
+<div style="border-top:1px solid var(--border); padding-top:14px;">
+  <h3 style="margin-bottom:8px;">Tu Pedido</h3>
+  <div id="pub-cart-items" style="margin-bottom:12px;"></div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+    <div><label>Tu nombre</label><input id="pub-cust-name" placeholder="Ej. Carlos" /></div>
+    <div><label>Tu teléfono</label><input id="pub-cust-phone" placeholder="961 123 4567" /></div>
+  </div>
+  <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px; margin-bottom:12px;">
+    <div>
+      <label>Entrega</label>
+      <select id="pub-delivery" onchange="document.getElementById('pub-addr-wrap').classList.toggle('hidden', this.value!=='Envío')">
+        <option value="Recoger">Recoger en tienda</option>
+        <option value="Envío">Envío a domicilio</option>
+      </select>
+    </div>
+    <div id="pub-addr-wrap" class="hidden">
+      <label>Dirección de entrega</label>
+      <input id="pub-cust-addr" placeholder="Calle, número, colonia y referencias" />
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <strong id="pub-cat-summary" style="font-size:17px;">Total: $0.00</strong>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-outline btn-sm" onclick="catCart=[];renderPublicCatalog()">Vaciar</button>
+      <button class="btn btn-success" onclick="sendCatalogWA()">📲 Enviar pedido a WhatsApp</button>
+    </div>
+  </div>
+</div>
