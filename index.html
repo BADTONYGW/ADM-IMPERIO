@@ -348,4 +348,923 @@
               </div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                 <button class="btn btn-success" onclick="completeSale('ticket')">🖨️ Cobrar / Ticket</button>
-                <button class="btn btn
+                <button class="btn btn-accent" onclick="completeSale('whatsapp')">📲 Cobrar / WA</button>
+              </div>
+              <button class="btn btn-outline" style="width:100%;" onclick="saveQuote()">📋 Guardar Cotización</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: COTIZACIONES -->
+      <section id="view-quotes" class="view hidden">
+        <div class="card" style="overflow-x:auto;">
+          <h3 style="margin-bottom:10px;">Historial de Cotizaciones</h3>
+          <table><thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Acciones</th></tr></thead><tbody id="quotes-table"></tbody></table>
+        </div>
+      </section>
+
+      <!-- VISTA: CAJA Y CORTE Z -->
+      <section id="view-cash" class="view hidden">
+        <div class="grid-4">
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Fondo Inicial</div><div id="cz-fund" class="stat-val">$0.00</div></div>
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Ventas Efectivo</div><div id="cz-sales-cash" class="stat-val" style="color:var(--success);">$0.00</div></div>
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Egresos Caja</div><div id="cz-out" class="stat-val" style="color:var(--danger);">$0.00</div></div>
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Teórico en Caja</div><div id="cz-expected" class="stat-val">$0.00</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Control de Turno</h3>
+            <label>Abrir caja con fondo inicial ($)</label>
+            <div style="display:flex; gap:8px; margin-bottom:12px;">
+              <input id="open-fund-input" type="number" step="0.01" placeholder="500" />
+              <button class="btn btn-primary" onclick="openShift()">Abrir Caja</button>
+            </div>
+            <div style="border-top:1px solid var(--border); padding-top:12px;">
+              <h4 style="margin-bottom:8px;">Corte Z (Cierre de Turno)</h4>
+              <label>Efectivo físico contado ($)</label>
+              <input id="close-counted-input" type="number" step="0.01" placeholder="Monto real" style="margin-bottom:8px;" />
+              <button class="btn btn-accent" style="width:100%;" onclick="closeShiftZ()">Cerrar Turno y Guardar Corte Z</button>
+            </div>
+          </div>
+          <div class="card" style="overflow-x:auto;">
+            <h3 style="margin-bottom:10px;">Historial de Cortes Z</h3>
+            <table><thead><tr><th>Fecha</th><th>Teórico</th><th>Contado</th><th>Diferencia</th></tr></thead><tbody id="cortes-table"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: CATÁLOGO WHATSAPP -->
+      <section id="view-catalog" class="view hidden">
+        <div class="card" style="margin-bottom:14px;">
+          <h3 style="margin-bottom:6px;">Link público de tu catálogo</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="catalog-link-input" readonly style="flex:1;" />
+            <button class="btn btn-primary btn-sm" onclick="copyCatalogLink()">Copiar Link</button>
+            <button class="btn btn-accent btn-sm" onclick="openPublicCatalogPreview()">Vista Cliente</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="catalog-grid" class="prod-grid" style="margin-bottom:14px;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:12px; flex-wrap:wrap; gap:8px;">
+            <strong id="cat-summary">Carrito: 0 productos ($0.00)</strong>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-outline btn-sm" onclick="catCart=[];renderCatalog()">Vaciar</button>
+              <button class="btn btn-success" onclick="sendCatalogWA()">📲 Enviar a WhatsApp</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: INVENTARIO -->
+      <section id="view-inventory" class="view hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 id="prod-form-title" style="margin-bottom:10px;">Agregar Producto</h3>
+            <div style="margin-bottom:8px;"><label>Nombre</label><input id="prod-name" /></div>
+            <div style="margin-bottom:8px;">
+              <label>Código de barras (pistola infrarroja o cámara)</label>
+              <div style="display:flex; gap:6px;">
+                <input id="prod-barcode" placeholder="Escanea o escribe el código" />
+                <button class="btn btn-outline btn-sm" onclick="openCameraScanner('inventory')">📷</button>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:8px;">
+              <div><label>Costo ($)</label><input id="prod-cost" type="number" step="0.01" /></div>
+              <div><label>Precio ($)</label><input id="prod-price" type="number" step="0.01" /></div>
+              <div><label>Stock</label><input id="prod-stock" type="number" /></div>
+            </div>
+            <div style="margin-bottom:8px;">
+              <label>Foto del producto (opcional)</label>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="document.getElementById('prod-photo').click()">📁 Subir archivo</button>
+                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="document.getElementById('prod-photo-cam').click()">📷 Tomar foto</button>
+              </div>
+              <input id="prod-photo" type="file" accept="image/*" style="display:none;" onchange="handleProdPhoto(event)" />
+              <input id="prod-photo-cam" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleProdPhoto(event)" />
+              <div id="prod-photo-wrap" class="hidden" style="display:flex; align-items:center; gap:10px; margin-top:8px;">
+                <img id="prod-photo-preview" style="max-height:80px; border-radius:8px; border:1px solid #e2e8f0;" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearProdPhoto()">Quitar foto</button>
+              </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; margin:8px 0;">
+              <input id="prod-use-lot" type="checkbox" style="width:auto;" onchange="toggleLotFields()" />
+              Activar Lote y Caducidad (opcional)
+            </label>
+            <div id="lot-fields" class="hidden" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+              <div><label>Lote</label><input id="prod-lot" placeholder="L-001" /></div>
+              <div><label>Caducidad</label><input id="prod-exp" type="date" /></div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="prod-save-btn" class="btn btn-primary" onclick="saveProduct()">Guardar Producto</button>
+              <button id="prod-cancel-btn" class="btn btn-outline hidden" onclick="cancelEditProduct()">Cancelar</button>
+            </div>
+          </div>
+          <div class="card" style="overflow-x:auto;">
+            <h3 style="margin-bottom:10px;">Inventario</h3>
+            <table><thead><tr><th>Foto</th><th>Producto</th><th>Precio</th><th>Stock</th><th>Código</th><th>Acciones</th></tr></thead><tbody id="inv-table"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: GASTOS Y BALANCES -->
+      <section id="view-expenses" class="view hidden">
+        <div class="grid-4">
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Ventas</div><div id="stat-sales" class="stat-val">$0.00</div></div>
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Costo Venta</div><div id="stat-cogs" class="stat-val">$0.00</div></div>
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Gastos</div><div id="stat-exp" class="stat-val" style="color:var(--danger);">$0.00</div></div>
+          <div class="card"><div style="font-size:12px; color:var(--muted);">Utilidad Neta</div><div id="stat-net" class="stat-val" style="color:var(--success);">$0.00</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Registrar Gasto</h3>
+            <div style="margin-bottom:8px;"><label>Categoría</label><select id="exp-cat"><option>Renta</option><option>Luz</option><option>Internet</option><option>Personal</option><option>Pago a proveedores</option><option>Otros</option></select></div>
+            <div style="margin-bottom:8px;"><label>Descripción</label><input id="exp-desc" placeholder="Ej. Recibo CFE" /></div>
+            <div style="margin-bottom:8px;"><label>Monto ($)</label><input id="exp-amt" type="number" step="0.01" /></div>
+            <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px;"><input id="exp-from-cash" type="checkbox" style="width:auto;" checked />Descontar de la caja del turno</label>
+            <button class="btn btn-danger" onclick="addExpense()">Registrar Gasto</button>
+          </div>
+          <div class="card" style="overflow-x:auto;">
+            <h3 style="margin-bottom:10px;">Historial de Gastos</h3>
+            <table><thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th>Monto</th></tr></thead><tbody id="exp-table"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: CONFIGURACIÓN (TICKET, MARCA, VENDEDORES, IMPRESORA) -->
+      <section id="view-settings" class="view hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Personalización de Ticket y Marca</h3>
+            <div style="margin-bottom:10px;">
+              <label>Logo de la empresa (aparece en ticket y sistema)</label>
+              <input id="cfg-logo" type="file" accept="image/*" onchange="previewLogoFile(event)" />
+              <img id="cfg-logo-preview" style="max-height:60px; margin-top:6px; display:none; border-radius:6px; border:1px solid #e2e8f0; padding:3px;" />
+            </div>
+            <div style="margin-bottom:8px;"><label>Nombre comercial</label><input id="cfg-name" /></div>
+            <div style="margin-bottom:8px;"><label>Dirección completa</label><input id="cfg-addr" /></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+              <div><label>Teléfono de contacto</label><input id="cfg-phone" /></div>
+              <div><label>WhatsApp (con lada)</label><input id="cfg-wa" /></div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+              <div><label>Color principal</label><input id="cfg-color" type="color" style="height:38px;" /></div>
+              <div><label>Color de acento</label><input id="cfg-accent" type="color" style="height:38px;" /></div>
+            </div>
+            <div style="margin-bottom:12px;"><label>Mensaje pie de ticket</label><input id="cfg-footer" /></div>
+            <button class="btn btn-primary" onclick="saveSettings()">Guardar Configuración</button>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="card">
+              <h3 style="margin-bottom:8px;">Impresora Térmica Directa (ESC/POS)</h3>
+              <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Conecta tu impresora USB en Chrome/Edge para imprimir directo sin diálogo, o usa siempre la impresión estándar.</p>
+              <button class="btn btn-accent btn-sm" onclick="connectThermalPrinter()">⚡ Conectar Impresora USB</button>
+            </div>
+
+            <div class="card">
+              <h3 style="margin-bottom:10px;">Cuentas de Vendedor (Solo Ventas)</h3>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <input id="new-vend-user" placeholder="Usuario vendedor" />
+                <input id="new-vend-pass" type="password" placeholder="PIN / Clave" />
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="addSeller()">+ Agregar Vendedor</button>
+              <table style="margin-top:10px;"><thead><tr><th>Usuario</th><th>Rol</th><th></th></tr></thead><tbody id="sellers-table"></tbody></table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: PANEL SUPERADMIN -->
+      <section id="view-licenses" class="view hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Generador de Licencias — Soluciones Imperio</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+              <select id="lic-type" style="max-width:200px;">
+                <option value="prueba_15_dias">Prueba 15 días</option>
+                <option value="mensual">Mensual</option>
+                <option value="permanente">Permanente</option>
+              </select>
+              <button class="btn btn-accent" onclick="generateLicense()">+ Generar Código</button>
+            </div>
+            <table><thead><tr><th>Código</th><th>Tipo</th><th>Estado</th></tr></thead><tbody id="lic-table"></tbody></table>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Empresas Registradas</h3>
+            <table><thead><tr><th>ID</th><th>Negocio</th><th>Admin</th></tr></thead><tbody id="companies-table"></tbody></table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL TICKET TÉRMICO -->
+  <div id="ticket-modal" class="modal-bg hidden">
+    <div class="modal">
+      <div id="ticket-print-area"></div>
+      <div class="no-print" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
+        <button class="btn btn-primary" onclick="window.print()">🖨️ Estándar</button>
+        <button class="btn btn-accent" onclick="printDirectESCPOS(lastTicketText)">⚡ Térmica USB</button>
+        <button class="btn btn-success" onclick="sendLastTicketWA()">📲 WhatsApp</button>
+        <button class="btn btn-outline" onclick="closeTicketModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ESCÁNER DE CÁMARA -->
+  <div id="scanner-modal" class="modal-bg hidden">
+    <div class="modal">
+      <h3 style="margin-bottom:10px;">Escáner de Código de Barras</h3>
+      <video id="scanner-video" autoplay playsinline></video>
+      <p id="scanner-msg" style="font-size:12px; color:var(--muted); margin:8px 0;">Apunta la cámara al código de barras.</p>
+      <button class="btn btn-danger" style="width:100%;" onclick="closeCameraScanner()">Cerrar Cámara</button>
+    </div>
+  </div>
+
+  <script>
+    const mem = {};
+    const sGet = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return mem[k] || f; } };
+    const sSet = (k, v) => { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+    let licenses = sGet('adm_master_licenses', [{ code: 'IMP-DEMO-2026', type: 'permanente', used: false, companyId: null }]);
+    let companies = sGet('adm_master_companies', [
+      { id: 'demo', name: 'Empresa Demo', adminUser: 'admin', adminPass: '1234', sellers: [{ user: 'vendedor', pass: '1234' }] }
+    ]);
+
+    function saveMaster() {
+      sSet('adm_master_licenses', licenses);
+      sSet('adm_master_companies', companies);
+    }
+
+    let currentCompanyId = 'demo';
+    let currentRole = null;
+    let state = {};
+    let cart = [];
+    let catCart = [];
+    let lastTicketText = '';
+    let tempProdPhoto = '';
+    let editingProductId = null;
+    let usbDevice = null;
+
+    function getCompanyData(cid) {
+      return sGet('adm_data_' + cid, {
+        shiftOpen: false, cashFund: 0, shiftCashSales: 0, shiftCashOut: 0,
+        cortes: [], quotes: [], sales: [], expenses: [],
+        products: [{ id: 1, name: 'Producto Demo', barcode: '750100000001', cost: 50, price: 100, stock: 20, photo: '', lot: '', exp: '' }],
+        config: { name: 'Mi Negocio', addr: '', phone: '', wa: '529611234567', color: '#1e293b', accent: '#d97706', footer: '¡Gracias por su compra!', logo: '' }
+      });
+    }
+    function persist() { sSet('adm_data_' + currentCompanyId, state); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const catId = params.get('catalogo');
+      if (catId) {
+        currentCompanyId = catId;
+        state = getCompanyData(catId);
+        openPublicCatalogPreview();
+      }
+    });
+
+    function toggleSidebar(force) {
+      const sb = document.querySelector('.sidebar');
+      const ov = document.getElementById('sidebar-overlay');
+      if (!sb || !ov) return;
+      const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+      sb.classList.toggle('open', open);
+      ov.classList.toggle('open', open);
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+      document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+      document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+    }
+
+    function registerCompany() {
+      const biz = document.getElementById('reg-biz').value.trim();
+      const user = document.getElementById('reg-user').value.trim().toLowerCase();
+      const pass = document.getElementById('reg-pass').value.trim();
+      const code = document.getElementById('reg-lic').value.trim().toUpperCase();
+      if (!biz || !user || !pass || !code) return alert('Completa todos los campos.');
+
+      const lic = licenses.find(l => l.code === code && !l.used);
+      if (!lic) return alert('Código de licencia inválido o ya utilizado.');
+
+      const cid = 'emp_' + Date.now();
+      lic.used = true; lic.companyId = cid;
+      companies.push({ id: cid, name: biz, adminUser: user, adminPass: pass, sellers: [] });
+      saveMaster();
+
+      const freshData = getCompanyData(cid);
+      freshData.config.name = biz;
+      freshData.products = [];
+      sSet('adm_data_' + cid, freshData);
+
+      alert('¡Negocio registrado con éxito! Iniciando sesión...');
+      startSession(cid, 'admin');
+    }
+
+    function loginWithForm() {
+      const u = document.getElementById('login-user').value.trim().toLowerCase();
+      const p = document.getElementById('login-pass').value.trim();
+      if (u === 'super' && p === '1234') return startSession('demo', 'superadmin');
+
+      for (const c of companies) {
+        if (c.adminUser.toLowerCase() === u && c.adminPass === p) return startSession(c.id, 'admin');
+        const sel = (c.sellers || []).find(s => s.user.toLowerCase() === u && s.pass === p);
+        if (sel) return startSession(c.id, 'vendedor');
+      }
+      alert('Usuario o contraseña incorrectos.');
+    }
+
+    function quickLogin(role) { startSession('demo', role); }
+
+    function startSession(cid, role) {
+      currentCompanyId = cid;
+      currentRole = role;
+      state = getCompanyData(cid);
+      cart = []; catCart = [];
+      const comp = companies.find(c => c.id === cid) || { name: state.config.name };
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('public-catalog-screen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      document.getElementById('sidebar-role').textContent = 'Rol: ' + role.toUpperCase();
+      document.getElementById('sidebar-company').textContent = comp.name;
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', role === 'vendedor'));
+      document.querySelectorAll('.super-only').forEach(el => el.classList.toggle('hidden', role !== 'superadmin'));
+      applyBrand();
+      updateCashBadge();
+      showView('pos');
+    }
+
+    function logout() {
+      toggleSidebar(false);
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function applyBrand() {
+      document.documentElement.style.setProperty('--primary', state.config.color || '#1e293b');
+      document.documentElement.style.setProperty('--accent', state.config.accent || '#d97706');
+      document.getElementById('sidebar-brand').textContent = state.config.name || 'ADM IMPERIO';
+      const logoImg = document.getElementById('sidebar-logo');
+      const logoSvg = document.getElementById('sidebar-svg');
+      if (state.config.logo) { logoImg.src = state.config.logo; logoImg.style.display = 'block'; logoSvg.style.display = 'none'; }
+      else { logoImg.style.display = 'none'; logoSvg.style.display = 'block'; }
+    }
+
+    function showView(name) {
+      document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+      document.getElementById('view-' + name).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+      const t = { pos:'Punto de Venta', quotes:'Cotizaciones', cash:'Caja / Corte Z', catalog:'Catálogo WhatsApp', inventory:'Inventario', expenses:'Gastos y Balances', settings:'Configuración', licenses:'Panel SuperAdmin' };
+      document.getElementById('view-title').textContent = t[name] || 'ADM IMPERIO';
+      if (name === 'pos') { renderPOS(); renderCart(); }
+      if (name === 'quotes') renderQuotes();
+      if (name === 'cash') renderCash();
+      if (name === 'catalog') renderCatalog();
+      if (name === 'inventory') renderInventory();
+      if (name === 'expenses') renderExpenses();
+      if (name === 'settings') loadSettings();
+      if (name === 'licenses') renderLicenses();
+      toggleSidebar(false);
+    }
+
+    // CAJA Y CORTE Z
+    function updateCashBadge() {
+      const b = document.getElementById('cash-status');
+      const exp = state.cashFund + state.shiftCashSales - state.shiftCashOut;
+      b.textContent = state.shiftOpen ? 'Caja: $' + exp.toFixed(2) : 'Caja cerrada';
+      b.className = 'badge ' + (state.shiftOpen ? 'badge-ok' : 'badge-warn');
+    }
+    function renderCash() {
+      const exp = state.cashFund + state.shiftCashSales - state.shiftCashOut;
+      document.getElementById('cz-fund').textContent = '$' + state.cashFund.toFixed(2);
+      document.getElementById('cz-sales-cash').textContent = '$' + state.shiftCashSales.toFixed(2);
+      document.getElementById('cz-out').textContent = '$' + state.shiftCashOut.toFixed(2);
+      document.getElementById('cz-expected').textContent = '$' + exp.toFixed(2);
+      document.getElementById('cortes-table').innerHTML = state.cortes.map(c => `<tr><td>${c.date}</td><td>$${c.expected.toFixed(2)}</td><td>$${c.counted.toFixed(2)}</td><td style="color:${c.diff<0?'var(--danger)':'var(--success)'};font-weight:700;">$${c.diff.toFixed(2)}</td></tr>`).join('');
+    }
+    function openShift() {
+      state.shiftOpen = true; state.cashFund = parseFloat(document.getElementById('open-fund-input').value) || 0;
+      state.shiftCashSales = 0; state.shiftCashOut = 0; persist(); updateCashBadge(); renderCash();
+    }
+    function closeShiftZ() {
+      if (!state.shiftOpen) return alert('Abre la caja primero.');
+      const counted = parseFloat(document.getElementById('close-counted-input').value);
+      if (isNaN(counted)) return alert('Ingresa el monto contado.');
+      const expected = state.cashFund + state.shiftCashSales - state.shiftCashOut;
+      state.cortes.unshift({ date: new Date().toLocaleString(), expected, counted, diff: counted - expected });
+      state.shiftOpen = false; state.cashFund = 0; state.shiftCashSales = 0; state.shiftCashOut = 0;
+      document.getElementById('close-counted-input').value = ''; persist(); updateCashBadge(); renderCash();
+    }
+
+    // POS + DETECTOR INFRARROJO GLOBAL
+    let barcodeBuf = '', barcodeTimer = null;
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement?.id === 'prod-barcode') return;
+      if (e.key === 'Enter' && barcodeBuf.length >= 4) {
+        e.preventDefault();
+        const code = barcodeBuf.trim(); barcodeBuf = '';
+        handleBarcodeScanned(code);
+        return;
+      }
+      if (e.key.length === 1) {
+        barcodeBuf += e.key;
+        clearTimeout(barcodeTimer);
+        barcodeTimer = setTimeout(() => { barcodeBuf = ''; }, 80);
+      }
+    });
+    function handleBarcodeScanned(code) {
+      const p = state.products.find(x => x.barcode && x.barcode === code);
+      if (p) { addToCart(p.id); } else { alert('Código no registrado: ' + code); }
+    }
+
+    function renderPOS() {
+      const q = document.getElementById('pos-search').value.toLowerCase();
+      document.getElementById('pos-products').innerHTML = state.products.filter(p => p.name.toLowerCase().includes(q) || (p.barcode || '').includes(q)).map(p => `
+        <div class="prod-item" onclick="addToCart(${p.id})">
+          ${p.photo ? `<img class="prod-img" src="${p.photo}" />` : `<div class="prod-img-ph">📦</div>`}
+          <div style="font-weight:700; font-size:13px;">${p.name}</div>
+          <div style="color:var(--accent); font-weight:800;">$${Number(p.price).toFixed(2)}</div>
+          <div style="font-size:11px; color:var(--muted);">Stock: ${p.stock}</div>
+        </div>
+      `).join('');
+    }
+    function addToCart(id) {
+      const p = state.products.find(x => x.id === id);
+      if (!p || p.stock <= 0) return alert('Sin stock.');
+      const ex = cart.find(c => c.id === id);
+      if (ex) {
+        if (ex.qty + 1 > p.stock) return alert(`Solo hay ${p.stock} unidades en stock.`);
+        ex.qty++;
+      } else {
+        cart.push({ id: p.id, name: p.name, price: p.price, cost: p.cost, qty: 1 });
+      }
+      renderCart();
+    }
+    function updateCartQty(idx, newQty) {
+      const item = cart[idx];
+      if (!item) return;
+      const prod = state.products.find(x => x.id === item.id);
+      const qty = parseInt(newQty, 10);
+      if (isNaN(qty) || qty <= 0) {
+        cart.splice(idx, 1);
+      } else if (prod && qty > prod.stock) {
+        alert(`Solo hay ${prod.stock} unidades en stock de "${prod.name}".`);
+        item.qty = prod.stock;
+      } else {
+        item.qty = qty;
+      }
+      renderCart();
+    }
+    function getTotals() {
+      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const t = document.getElementById('disc-type').value;
+      const v = parseFloat(document.getElementById('disc-val').value) || 0;
+      const discount = Math.min(subtotal, t === 'pct' ? subtotal * (v / 100) : t === 'fixed' ? v : 0);
+      return { subtotal, discount, total: subtotal - discount };
+    }
+    function renderCart() {
+      const box = document.getElementById('pos-cart');
+      box.innerHTML = cart.length ? cart.map((c, i) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:7px 0; border-bottom:1px solid var(--border); font-size:13px;">
+          <div style="flex:1; min-width:90px;">
+            <strong>${c.name}</strong><br>
+            <span style="font-size:11px; color:var(--muted);">$${Number(c.price).toFixed(2)} c/u</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <button class="btn btn-outline btn-sm" style="padding:3px 7px;" onclick="updateCartQty(${i}, ${c.qty - 1})">−</button>
+            <input type="number" min="1" value="${c.qty}" onchange="updateCartQty(${i}, this.value)"
+                   style="width:46px; padding:3px; text-align:center; font-size:12px;" />
+            <button class="btn btn-outline btn-sm" style="padding:3px 7px;" onclick="updateCartQty(${i}, ${c.qty + 1})">+</button>
+          </div>
+          <div style="min-width:62px; text-align:right; font-weight:700;">$${(c.price * c.qty).toFixed(2)}</div>
+          <button class="btn btn-outline btn-sm" style="padding:3px 6px;" onclick="cart.splice(${i},1);renderCart()">✕</button>
+        </div>
+      `).join('') : '<p style="color:var(--muted); font-size:13px;">Agrega productos.</p>';
+      document.getElementById('pos-total').textContent = '$' + getTotals().total.toFixed(2);
+    }
+
+    function completeSale(mode) {
+      if (!cart.length) return alert('Carrito vacío.');
+      const { subtotal, discount, total } = getTotals();
+      const method = document.getElementById('pay-method').value;
+      const client = document.getElementById('pos-client').value.trim() || 'Público general';
+      const cost = cart.reduce((s, i) => s + i.cost * i.qty, 0);
+      cart.forEach(c => { const p = state.products.find(x => x.id === c.id); if (p) p.stock = Math.max(0, p.stock - c.qty); });
+      if (state.shiftOpen && method === 'Efectivo') state.shiftCashSales += total;
+      const saleObj = { date: new Date().toLocaleString(), client, method, subtotal, discount, total, cost, items: [...cart] };
+      state.sales.push(saleObj); cart = []; document.getElementById('pos-client').value = '';
+      persist(); updateCashBadge(); renderPOS(); renderCart(); showTicketModal(saleObj);
+      if (mode === 'whatsapp') sendLastTicketWA();
+    }
+
+    function showTicketModal(saleObj) {
+      const logoHtml = state.config.logo ? `<img src="${state.config.logo}" style="max-height:55px; max-width:100%; margin:0 auto 6px; display:block;" />` : '';
+      const itemsHtml = saleObj.items.map(c => `<div class="t-row"><span>${c.qty}x ${c.name}</span><span>$${(c.price * c.qty).toFixed(2)}</span></div>`).join('');
+      document.getElementById('ticket-print-area').innerHTML = `
+        <div class="t-center">
+          ${logoHtml}
+          <div style="font-weight:bold; font-size:15px;">${state.config.name}</div>
+          ${state.config.addr ? `<div>${state.config.addr}</div>` : ''}
+          ${state.config.phone ? `<div>Tel: ${state.config.phone}</div>` : ''}
+          ${state.config.wa ? `<div>WA: ${state.config.wa}</div>` : ''}
+        </div>
+        <div class="t-line"></div>
+        <div>Fecha: ${saleObj.date}</div><div>Cliente: ${saleObj.client}</div><div>Pago: ${saleObj.method}</div>
+        <div class="t-line"></div>${itemsHtml}<div class="t-line"></div>
+        <div class="t-row"><span>Subtotal:</span><span>$${saleObj.subtotal.toFixed(2)}</span></div>
+        <div class="t-row"><span>Descuento:</span><span>-$${saleObj.discount.toFixed(2)}</span></div>
+        <div class="t-row" style="font-weight:bold; font-size:14px;"><span>TOTAL:</span><span>$${saleObj.total.toFixed(2)}</span></div>
+        <div class="t-line"></div>
+        <div class="t-center">${state.config.footer || ''}</div>
+        <div class="t-center" style="font-size:10px; margin-top:6px;">ADM IMPERIO • Soluciones Imperio</div>
+      `;
+      lastTicketText = `*${state.config.name}*\n` + (state.config.addr ? `${state.config.addr}\n` : '') + (state.config.phone ? `Tel: ${state.config.phone}\n` : '') +
+        saleObj.items.map(c => `- ${c.qty}x ${c.name}: $${(c.price * c.qty).toFixed(2)}`).join('\n') + `\n*TOTAL: $${saleObj.total.toFixed(2)}*\n${state.config.footer || ''}`;
+      document.getElementById('ticket-modal').classList.remove('hidden');
+    }
+    function closeTicketModal() { document.getElementById('ticket-modal').classList.add('hidden'); }
+    function sendLastTicketWA() { window.open('https://wa.me/' + state.config.wa + '?text=' + encodeURIComponent(lastTicketText), '_blank'); }
+
+    // IMPRESORA TÉRMICA DIRECTA (WebUSB ESC/POS)
+    async function connectThermalPrinter() {
+      if (!navigator.usb) return alert('Usa Chrome o Edge para WebUSB, o usa Impresión Estándar.');
+      try {
+        usbDevice = await navigator.usb.requestDevice({ filters: [] });
+        await usbDevice.open();
+        if (usbDevice.configuration === null) await usbDevice.selectConfiguration(1);
+        await usbDevice.claimInterface(0);
+        alert('Impresora conectada: ' + (usbDevice.productName || 'Térmica ESC/POS'));
+      } catch (err) { alert('No se conectó: ' + err.message); }
+    }
+    async function printDirectESCPOS(text) {
+      if (!usbDevice) { await connectThermalPrinter(); if (!usbDevice) return; }
+      const enc = new TextEncoder();
+      const payload = new Uint8Array([0x1B, 0x40, ...enc.encode(text + '\n\n\n'), 0x1D, 0x56, 0x41, 0x10]);
+      try {
+        const ep = usbDevice.configuration.interfaces[0].alternate.endpoints.find(e => e.direction === 'out');
+        await usbDevice.transferOut(ep.endpointNumber, payload);
+      } catch (err) { alert('Error ESC/POS. Usa Impresión Estándar.'); }
+    }
+
+    // CÁMARA ESCÁNER
+    let camStream = null, camTarget = 'pos';
+    async function openCameraScanner(target) {
+      camTarget = target;
+      document.getElementById('scanner-modal').classList.remove('hidden');
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = document.getElementById('scanner-video');
+        video.srcObject = camStream;
+        if ('BarcodeDetector' in window) {
+          const detector = new BarcodeDetector();
+          const scanLoop = async () => {
+            if (!camStream) return;
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length) {
+                const val = codes[0].rawValue;
+                closeCameraScanner();
+                if (camTarget === 'inventory') document.getElementById('prod-barcode').value = val;
+                else handleBarcodeScanned(val);
+                return;
+              }
+            } catch (e) {}
+            requestAnimationFrame(scanLoop);
+          };
+          requestAnimationFrame(scanLoop);
+        } else {
+          document.getElementById('scanner-msg').textContent = 'Tu navegador no soporta detección automática. Usa pistola infrarroja o escribe el código.';
+        }
+      } catch (err) { alert('No se pudo abrir la cámara: ' + err.message); closeCameraScanner(); }
+    }
+    function closeCameraScanner() {
+      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+      document.getElementById('scanner-modal').classList.add('hidden');
+    }
+
+    // COTIZACIONES
+    function saveQuote() {
+      if (!cart.length) return alert('Agrega productos.');
+      const { subtotal, discount, total } = getTotals();
+      state.quotes.unshift({ id: 'COT-' + Math.floor(1000 + Math.random() * 9000), date: new Date().toLocaleDateString(), client: document.getElementById('pos-client').value || 'Público general', subtotal, discount, total, items: [...cart] });
+      cart = []; persist(); renderCart(); alert('Cotización guardada.');
+    }
+    function renderQuotes() {
+      document.getElementById('quotes-table').innerHTML = state.quotes.map((q, i) => `
+        <tr><td><strong>${q.id}</strong></td><td>${q.date}</td><td>${q.client}</td><td>$${q.total.toFixed(2)}</td>
+        <td><button class="btn btn-success btn-sm" onclick="cart=[...state.quotes[${i}].items];state.quotes.splice(${i},1);persist();showView('pos')">Cobrar</button></td></tr>
+      `).join('');
+    }
+
+    // CATÁLOGO PÚBLICO INTERACTIVO
+    function getCatalogUrl() {
+      const base = window.location.href.split('?')[0];
+      return `${base}?catalogo=${currentCompanyId}`;
+    }
+    function addToCatCart(id) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      const ex = catCart.find(c => c.id === id);
+      if (ex) ex.qty++;
+      else catCart.push({ id: p.id, name: p.name, price: Number(p.price), qty: 1 });
+      if (!document.getElementById('public-catalog-screen').classList.contains('hidden')) renderPublicCatalog();
+      else renderCatalog();
+    }
+    function updateCatQty(idx, newQty) {
+      const qty = parseInt(newQty, 10);
+      if (isNaN(qty) || qty <= 0) catCart.splice(idx, 1);
+      else catCart[idx].qty = qty;
+      if (!document.getElementById('public-catalog-screen').classList.contains('hidden')) renderPublicCatalog();
+      else renderCatalog();
+    }
+    function renderCatalog() {
+      document.getElementById('catalog-link-input').value = getCatalogUrl();
+      document.getElementById('catalog-grid').innerHTML = state.products.map(p => `
+        <div class="prod-item" onclick="addToCatCart(${p.id})">
+          ${p.photo ? `<img class="prod-img" src="${p.photo}" />` : `<div class="prod-img-ph">🛍️</div>`}
+          <div style="font-weight:700; font-size:13px;">${p.name}</div>
+          <div style="color:var(--accent); font-weight:800;">$${Number(p.price).toFixed(2)}</div>
+        </div>
+      `).join('');
+      const count = catCart.reduce((s, i) => s + i.qty, 0);
+      const total = catCart.reduce((s, i) => s + i.price * i.qty, 0);
+      document.getElementById('cat-summary').textContent = `Carrito: ${count} productos ($${total.toFixed(2)})`;
+    }
+    function copyCatalogLink() {
+      navigator.clipboard?.writeText(getCatalogUrl());
+      alert('Link copiado:\n' + getCatalogUrl());
+    }
+    function openPublicCatalogPreview() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('public-catalog-screen').classList.remove('hidden');
+      document.getElementById('pub-brand-name').textContent = state.config.name;
+      document.getElementById('pub-brand-addr').textContent = state.config.addr || 'Haz tu pedido por WhatsApp';
+      const pl = document.getElementById('pub-logo');
+      if (state.config.logo) { pl.src = state.config.logo; pl.style.display = 'block'; } else { pl.style.display = 'none'; }
+      renderPublicCatalog();
+    }
+    function exitPublicCatalog() {
+      document.getElementById('public-catalog-screen').classList.add('hidden');
+      if (currentRole) document.getElementById('app').classList.remove('hidden');
+      else document.getElementById('login-screen').classList.remove('hidden');
+    }
+    function renderPublicCatalog() {
+      const q = document.getElementById('pub-search').value.toLowerCase();
+      document.getElementById('pub-catalog-grid').innerHTML = state.products
+        .filter(p => p.name.toLowerCase().includes(q))
+        .map(p => `
+          <div class="prod-item" onclick="addToCatCart(${p.id})">
+            ${p.photo ? `<img class="prod-img" src="${p.photo}" />` : `<div class="prod-img-ph">🛍️</div>`}
+            <div style="font-weight:700; font-size:13px;">${p.name}</div>
+            <div style="color:var(--accent); font-weight:800;">$${Number(p.price).toFixed(2)}</div>
+          </div>
+        `).join('');
+
+      const cartBox = document.getElementById('pub-cart-items');
+      if (cartBox) {
+        cartBox.innerHTML = catCart.length ? catCart.map((c, i) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px;">
+            <span style="flex:1;"><strong>${c.name}</strong> ($${c.price.toFixed(2)})</span>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <button class="btn btn-outline btn-sm" style="padding:3px 7px;" onclick="updateCatQty(${i}, ${c.qty - 1})">−</button>
+              <span style="min-width:22px; text-align:center; font-weight:700;">${c.qty}</span>
+              <button class="btn btn-outline btn-sm" style="padding:3px 7px;" onclick="updateCatQty(${i}, ${c.qty + 1})">+</button>
+            </div>
+            <strong style="min-width:65px; text-align:right;">$${(c.price * c.qty).toFixed(2)}</strong>
+            <button class="btn btn-outline btn-sm" style="padding:3px 6px;" onclick="updateCatQty(${i}, 0)">✕</button>
+          </div>
+        `).join('') : '<p style="color:var(--muted); font-size:13px;">Toca un producto para agregarlo a tu pedido.</p>';
+      }
+
+      const count = catCart.reduce((s, i) => s + i.qty, 0);
+      const total = catCart.reduce((s, i) => s + i.price * i.qty, 0);
+      document.getElementById('pub-cat-summary').textContent = `Total (${count} pzs): $${total.toFixed(2)}`;
+    }
+    function sendCatalogWA() {
+      if (!catCart.length) return alert('Agrega productos al carrito.');
+      const name = document.getElementById('pub-cust-name')?.value.trim() || '';
+      const phone = document.getElementById('pub-cust-phone')?.value.trim() || '';
+      const delivery = document.getElementById('pub-delivery')?.value || 'Recoger';
+      const addr = document.getElementById('pub-cust-addr')?.value.trim() || '';
+
+      const total = catCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const itemsText = catCart.map(c => `- ${c.qty}x ${c.name}: $${(c.price * c.qty).toFixed(2)}`).join('\n');
+
+      let msg = `*Nuevo pedido — ${state.config.name}*\n`;
+      if (name) msg += `Cliente: ${name}\n`;
+      if (phone) msg += `Tel: ${phone}\n`;
+      msg += `Entrega: ${delivery}${delivery === 'Envío' && addr ? ' — ' + addr : ''}\n\n`;
+      msg += `${itemsText}\n\n*TOTAL: $${total.toFixed(2)}*`;
+
+      window.open('https://wa.me/' + state.config.wa + '?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    // INVENTARIO (AGREGAR, EDITAR, ELIMINAR)
+    function setProdPreview(src) {
+      const wrap = document.getElementById('prod-photo-wrap');
+      const prev = document.getElementById('prod-photo-preview');
+      if (src) {
+        prev.src = src;
+        wrap.classList.remove('hidden');
+      } else {
+        prev.src = '';
+        wrap.classList.add('hidden');
+      }
+    }
+    function clearProdPhoto() {
+      tempProdPhoto = '';
+      document.getElementById('prod-photo').value = '';
+      document.getElementById('prod-photo-cam').value = '';
+      setProdPreview('');
+    }
+    function handleProdPhoto(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        tempProdPhoto = ev.target.result;
+        setProdPreview(tempProdPhoto);
+      };
+      r.readAsDataURL(file);
+    }
+    function toggleLotFields() {
+      document.getElementById('lot-fields').classList.toggle('hidden', !document.getElementById('prod-use-lot').checked);
+    }
+    function editProduct(id) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      editingProductId = p.id;
+      document.getElementById('prod-form-title').textContent = 'Editar Producto';
+      document.getElementById('prod-save-btn').textContent = 'Guardar Cambios';
+      document.getElementById('prod-cancel-btn').classList.remove('hidden');
+
+      document.getElementById('prod-name').value = p.name || '';
+      document.getElementById('prod-barcode').value = p.barcode || '';
+      document.getElementById('prod-cost').value = p.cost ?? 0;
+      document.getElementById('prod-price').value = p.price ?? 0;
+      document.getElementById('prod-stock').value = p.stock ?? 0;
+
+      const hasLot = Boolean(p.lot || p.exp);
+      document.getElementById('prod-use-lot').checked = hasLot;
+      document.getElementById('lot-fields').classList.toggle('hidden', !hasLot);
+      document.getElementById('prod-lot').value = p.lot || '';
+      document.getElementById('prod-exp').value = p.exp || '';
+
+      tempProdPhoto = p.photo || '';
+      setProdPreview(tempProdPhoto);
+
+      document.getElementById('prod-form-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function cancelEditProduct() {
+      editingProductId = null;
+      document.getElementById('prod-form-title').textContent = 'Agregar Producto';
+      document.getElementById('prod-save-btn').textContent = 'Guardar Producto';
+      document.getElementById('prod-cancel-btn').classList.add('hidden');
+
+      document.getElementById('prod-name').value = '';
+      document.getElementById('prod-barcode').value = '';
+      document.getElementById('prod-cost').value = '';
+      document.getElementById('prod-price').value = '';
+      document.getElementById('prod-stock').value = '';
+      document.getElementById('prod-use-lot').checked = false;
+      document.getElementById('lot-fields').classList.add('hidden');
+      document.getElementById('prod-lot').value = '';
+      document.getElementById('prod-exp').value = '';
+      clearProdPhoto();
+    }
+    function saveProduct() {
+      const name = document.getElementById('prod-name').value.trim();
+      if (!name) return alert('Ingresa nombre.');
+      const useLot = document.getElementById('prod-use-lot').checked;
+      const data = {
+        name,
+        barcode: document.getElementById('prod-barcode').value.trim(),
+        cost: parseFloat(document.getElementById('prod-cost').value) || 0,
+        price: parseFloat(document.getElementById('prod-price').value) || 0,
+        stock: parseInt(document.getElementById('prod-stock').value, 10) || 0,
+        photo: tempProdPhoto,
+        lot: useLot ? document.getElementById('prod-lot').value.trim() : '',
+        exp: useLot ? document.getElementById('prod-exp').value : ''
+      };
+
+      if (editingProductId !== null) {
+        const idx = state.products.findIndex(x => x.id === editingProductId);
+        if (idx !== -1) {
+          state.products[idx] = { ...state.products[idx], ...data };
+        }
+      } else {
+        state.products.push({ id: Date.now(), ...data });
+      }
+
+      persist();
+      cancelEditProduct();
+      renderInventory();
+    }
+    function renderInventory() {
+      document.getElementById('inv-table').innerHTML = state.products.map(p => `
+        <tr>
+          <td>${p.photo ? `<img src="${p.photo}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;" />` : '📦'}</td>
+          <td>${p.name}</td><td>$${Number(p.price).toFixed(2)}</td><td>${p.stock}</td><td>${p.barcode || '-'}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick="editProduct(${p.id})">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="state.products=state.products.filter(x=>x.id!==${p.id});persist();renderInventory()">✕</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // GASTOS Y BALANCES
+    function addExpense() {
+      const amt = parseFloat(document.getElementById('exp-amt').value) || 0; if (amt <= 0) return alert('Monto inválido.');
+      if (document.getElementById('exp-from-cash').checked && state.shiftOpen) state.shiftCashOut += amt;
+      state.expenses.push({ date: new Date().toLocaleDateString(), cat: document.getElementById('exp-cat').value, desc: document.getElementById('exp-desc').value || '-', amt });
+      persist(); updateCashBadge(); document.getElementById('exp-amt').value = ''; renderExpenses();
+    }
+    function renderExpenses() {
+      const sales = state.sales.reduce((s, x) => s + x.total, 0);
+      const cogs = state.sales.reduce((s, x) => s + x.cost, 0);
+      const exp = state.expenses.reduce((s, x) => s + x.amt, 0);
+      document.getElementById('stat-sales').textContent = '$' + sales.toFixed(2);
+      document.getElementById('stat-cogs').textContent = '$' + cogs.toFixed(2);
+      document.getElementById('stat-exp').textContent = '$' + exp.toFixed(2);
+      document.getElementById('stat-net').textContent = '$' + (sales - cogs - exp).toFixed(2);
+      document.getElementById('exp-table').innerHTML = state.expenses.map(e => `<tr><td>${e.date}</td><td>${e.cat}</td><td>${e.desc}</td><td>$${e.amt.toFixed(2)}</td></tr>`).join('');
+    }
+
+    // CONFIGURACIÓN (TICKET, LOGO, VENDEDORES)
+    function previewLogoFile(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        state.config.logo = ev.target.result;
+        const img = document.getElementById('cfg-logo-preview');
+        img.src = ev.target.result; img.style.display = 'block';
+      };
+      r.readAsDataURL(f);
+    }
+    function loadSettings() {
+      document.getElementById('cfg-name').value = state.config.name || '';
+      document.getElementById('cfg-addr').value = state.config.addr || '';
+      document.getElementById('cfg-phone').value = state.config.phone || '';
+      document.getElementById('cfg-wa').value = state.config.wa || '';
+      document.getElementById('cfg-color').value = state.config.color || '#1e293b';
+      document.getElementById('cfg-accent').value = state.config.accent || '#d97706';
+      document.getElementById('cfg-footer').value = state.config.footer || '';
+      if (state.config.logo) { const img = document.getElementById('cfg-logo-preview'); img.src = state.config.logo; img.style.display = 'block'; }
+      renderSellers();
+    }
+    function saveSettings() {
+      state.config.name = document.getElementById('cfg-name').value.trim() || 'ADM IMPERIO';
+      state.config.addr = document.getElementById('cfg-addr').value.trim();
+      state.config.phone = document.getElementById('cfg-phone').value.trim();
+      state.config.wa = document.getElementById('cfg-wa').value.trim();
+      state.config.color = document.getElementById('cfg-color').value;
+      state.config.accent = document.getElementById('cfg-accent').value;
+      state.config.footer = document.getElementById('cfg-footer').value.trim();
+      persist(); applyBrand(); alert('Configuración guardada.');
+    }
+    function addSeller() {
+      const u = document.getElementById('new-vend-user').value.trim().toLowerCase();
+      const p = document.getElementById('new-vend-pass').value.trim();
+      if (!u || !p) return alert('Ingresa usuario y PIN.');
+      const comp = companies.find(c => c.id === currentCompanyId);
+      if (!comp) return;
+      comp.sellers = comp.sellers || [];
+      comp.sellers.push({ user: u, pass: p });
+      saveMaster(); document.getElementById('new-vend-user').value = ''; document.getElementById('new-vend-pass').value = '';
+      renderSellers();
+    }
+    function renderSellers() {
+      const comp = companies.find(c => c.id === currentCompanyId);
+      const list = comp?.sellers || [];
+      document.getElementById('sellers-table').innerHTML = list.map((s, i) => `
+        <tr><td>${s.user}</td><td>Vendedor</td><td><button class="btn btn-danger btn-sm" onclick="companies.find(c=>c.id===currentCompanyId).sellers.splice(${i},1);saveMaster();renderSellers()">✕</button></td></tr>
+      `).join('');
+    }
+
+    // SUPERADMIN: LICENCIAS Y EMPRESAS
+    function generateLicense() {
+      const type = document.getElementById('lic-type').value;
+      const code = 'IMP-' + Math.random().toString(36).substring(2, 6).toUpperCase() + '-' + Math.floor(100 + Math.random() * 900);
+      licenses.unshift({ code, type, used: false, companyId: null });
+      saveMaster(); renderLicenses();
+    }
+    function renderLicenses() {
+      document.getElementById('lic-table').innerHTML = licenses.map(l => `
+        <tr><td><strong>${l.code}</strong></td><td>${l.type}</td><td><span class="badge ${l.used ? 'badge-bad' : 'badge-ok'}">${l.used ? 'Usado' : 'Disponible'}</span></td></tr>
+      `).join('');
+      document.getElementById('companies-table').innerHTML = companies.map(c => `
+        <tr><td>${c.id}</td><td>${c.name}</td><td>${c.adminUser}</td></tr>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
